@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="fa">
+<head>
+  <script src="https://tapi.bale.ai/miniapp.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>{{{ PRODUCT_NAME }}}</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bale-bg_color, #ffffff); }
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: inherit; }
+    #track { width: 60%; max-width: 280px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bale-secondary_bg_color, #e6e8ec); }
+    #bar { width: 0; height: 100%; background: var(--bale-button_color, #00a884); transition: width 0.2s; }
+    #failed { display: none; margin: 24px; text-align: center; direction: rtl; font: 16px sans-serif; color: var(--bale-text_color, #091e42); }
+  </style>
+</head>
+<body>
+  <canvas id="game" tabindex="-1"></canvas>
+  <div id="loading">
+    <div id="track"><div id="bar"></div></div>
+    <div id="failed">بازی اجرا نشد. اینترنت را بررسی کنید و دوباره وارد شوید.</div>
+  </div>
+  <script>
+    var loading = document.getElementById("loading");
+    var bar = document.getElementById("bar");
+
+    function showFailure(error) {
+      console.error(error);
+      document.getElementById("track").style.display = "none";
+      document.getElementById("failed").style.display = "block";
+    }
+
+    if (window.Bale && window.Bale.WebApp) {
+      window.Bale.WebApp.ready();
+    }
+    document.addEventListener("contextmenu", function (event) { event.preventDefault(); });
+
+    var loader = document.createElement("script");
+    loader.src = "Build/{{{ LOADER_FILENAME }}}";
+    loader.onerror = showFailure;
+    loader.onload = function () {
+      createUnityInstance(document.getElementById("game"), {
+        dataUrl: "Build/{{{ DATA_FILENAME }}}",
+        frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+        codeUrl: "Build/{{{ CODE_FILENAME }}}",
+        streamingAssetsUrl: "StreamingAssets",
+        companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+        productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+        productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+        devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+        autoSyncPersistentDataPath: true
+      }, function (progress) {
+        bar.style.width = Math.round(progress * 100) + "%";
+      }).then(function () {
+        loading.remove();
+      }, showFailure);
+    };
+    document.body.appendChild(loader);
+  </script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+import { DatabaseSync } from "node:sqlite";
+
+const TABLES = `
+  CREATE TABLE IF NOT EXISTS players (game TEXT, id INTEGER, name TEXT, inviter INTEGER, created INTEGER, PRIMARY KEY (game, id));
+  CREATE INDEX IF NOT EXISTS players_inviter ON players (game, inviter);
+  CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, game TEXT, player INTEGER, sku TEXT, price INTEGER, state TEXT, charge TEXT, created INTEGER);
+  CREATE INDEX IF NOT EXISTS orders_player ON orders (game, player, state);
+  CREATE TABLE IF NOT EXISTS saves (game TEXT, player INTEGER, revision INTEGER, data TEXT, PRIMARY KEY (game, player));
+  CREATE TABLE IF NOT EXISTS scores (game TEXT, board TEXT, player INTEGER, score INTEGER, reached INTEGER, PRIMARY KEY (game, board, player));
+  CREATE INDEX IF NOT EXISTS scores_best ON scores (game, board, score DESC);
+  CREATE TABLE IF NOT EXISTS offsets (game TEXT PRIMARY KEY, next INTEGER);
+`;
+
+export function openStore(file) {
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec(TABLES);
+  const get = (sql, ...values) => db.prepare(sql).get(...values);
+  const all = (sql, ...values) => db.prepare(sql).all(...values);
+  const run = (sql, ...values) => db.prepare(sql).run(...values).changes;
+
+  return {
+    seePlayer(game, id, name, inviter, now) {
+      const added = run("INSERT OR IGNORE INTO players VALUES (?, ?, ?, ?, ?)", game, id, name, inviter, now);
+      if (!added) {
+        run("UPDATE players SET name = ? WHERE game = ? AND id = ?", name, game, id);
+      }
+    },
+    countInvited: (game, id) => get("SELECT COUNT(*) AS count FROM players WHERE game = ? AND inviter = ?", game, id).count,
+
+    addOrder: (id, game, player, sku, price, now) =>
+      run("INSERT INTO orders VALUES (?, ?, ?, ?, ?, 'new', NULL, ?)", id, game, player, sku, price, now),
+    findOrder: (id, game) => get("SELECT * FROM orders WHERE id = ? AND game = ?", id, game),
+    payOrder: (id, game, charge) =>
+      run("UPDATE orders SET state = 'paid', charge = ? WHERE id = ? AND game = ? AND state = 'new'", charge, id, game),
+    consumeOrder: (id, game) => run("UPDATE orders SET state = 'consumed' WHERE id = ? AND game = ? AND state = 'paid'", id, game),
+    paidOrders: (game, player) =>
+      all("SELECT sku, id AS orderId FROM orders WHERE game = ? AND player = ? AND state = 'paid' ORDER BY created", game, player).map(row => ({ ...row })),
+
+    readSave(game, player) {
+      const row = get("SELECT revision, data FROM saves WHERE game = ? AND player = ?", game, player);
+      return row ? { ...row } : { revision: 0, data: "" };
+    },
+    writeSave(game, player, revision, data) {
+      if (revision === 0) {
+        return run("INSERT OR IGNORE INTO saves VALUES (?, ?, 1, ?)", game, player, data) > 0;
+      }
+      return run("UPDATE saves SET revision = revision + 1, data = ? WHERE game = ? AND player = ? AND revision = ?", data, game, player, revision) > 0;
+    },
+
+    addScore: (game, board, player, score, now) =>
+      run(`INSERT INTO scores VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET score = excluded.score, reached = excluded.reached
+        WHERE excluded.score > score`, game, board, player, score, now),
+    topScores: (game, board, limit) =>
+      all(`SELECT s.player, p.name, s.score FROM scores s LEFT JOIN players p ON p.game = s.game AND p.id = s.player
+        WHERE s.game = ? AND s.board = ? ORDER BY s.score DESC, s.reached, s.player LIMIT ?`, game, board, limit),
+    playerScore(game, board, player) {
+      const mine = get("SELECT score, reached FROM scores WHERE game = ? AND board = ? AND player = ?", game, board, player);
+      if (!mine) {
+        return null;
+      }
+      const better = get(`SELECT COUNT(*) AS count FROM scores WHERE game = ? AND board = ? AND
+        (score > ? OR (score = ? AND (reached < ? OR (reached = ? AND player < ?))))`,
+        game, board, mine.score, mine.score, mine.reached, mine.reached, player).count;
+      return { rank: better + 1, score: mine.score };
+    },
+
+    readOffset: game => get("SELECT next FROM offsets WHERE game = ?", game)?.next ?? 0,
+    writeOffset: (game, next) => run("INSERT INTO offsets VALUES (?, ?) ON CONFLICT DO UPDATE SET next = excluded.next", game, next)
+  };
+}
