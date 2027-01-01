@@ -31,6 +31,8 @@ Optional, each uses this package when both are in the project:
 4. Upload the build folder to any web hosting with HTTPS. The page opens inside Bale for web only when the host sends no `X-Frame-Options` header; if it sends a `Content-Security-Policy`, that must allow `frame-ancestors https://*.bale.ai`.
 5. In `@botfather`, set the address as the bot's main mini app.
 
+On phones and upright tablets the game fills the whole screen. On computers and wide screens it keeps a 9:16 portrait shape in the middle, so it is never stretched. This is part of the web page, nothing has to be set; a landscape game changes `9 / 16` in its own page, and `body.playing` there is the color of the sides.
+
 Nothing has to be called at start. Outside Bale (Editor, phone builds, a normal browser) every call is safe and does nothing, except `Share`, which copies the text, and `OpenLink`, which opens it.
 
 ## Examples
@@ -81,4 +83,5 @@ The server reads the bot's messages itself (`getUpdates`), so a bot used here ca
 - Scores are sent by the game, so a determined player can fake their own. Don't give prizes of real value by leaderboard.
 
 ## Changelog
+- 1.1.0: the web page keeps a 9:16 portrait shape on computers and wide screens; the page no longer stops in a normal browser outside Bale. A project that already has the page gets this with `OneUp/Bale/Reset Web Page To Package Version` (it replaces your own changes to the page).
 - 1.0.0: first version.

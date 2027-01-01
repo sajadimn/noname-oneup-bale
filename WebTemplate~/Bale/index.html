@@ -8,6 +8,10 @@
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--bale-bg_color, #ffffff); }
     #game { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+    @media (pointer: fine), (min-aspect-ratio: 4/5) {
+      body.playing { background: var(--bale-secondary_bg_color, #e6e8ec); }
+      #game { --w: min(100vw, calc(100vh * 9 / 16)); width: var(--w); left: calc((100vw - var(--w)) / 2); right: auto; }
+    }
     #loading { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: inherit; }
     #track { width: 60%; max-width: 280px; height: 8px; border-radius: 4px; overflow: hidden; background: var(--bale-secondary_bg_color, #e6e8ec); }
     #bar { width: 0; height: 100%; background: var(--bale-button_color, #00a884); transition: width 0.2s; }
@@ -31,7 +35,11 @@
     }
 
     if (window.Bale && window.Bale.WebApp) {
-      window.Bale.WebApp.ready();
+      try {
+        window.Bale.WebApp.ready();
+      } catch (error) {
+        console.warn(error);
+      }
     }
     document.addEventListener("contextmenu", function (event) { event.preventDefault(); });
 
@@ -53,6 +61,7 @@
         bar.style.width = Math.round(progress * 100) + "%";
       }).then(function () {
         loading.remove();
+        document.body.classList.add("playing");
       }, showFailure);
     };
     document.body.appendChild(loader);
