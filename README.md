@@ -111,13 +111,23 @@ With Unity Localization in the project and a server in the config, the texts of 
 ### Set up
 You need an Ubuntu or Debian server and a domain that points to it.
 
-1. Write a `config.json` like `config.example.json`: each game's id, its web address in `origins`, and its products with prices **in rials**. Tokens stay out of the file: `env:NAME` is asked for during setup.
+1. Open `OneUp/Bale/Server Settings`, fill it in and press **Create The Server's File**. It writes the game's `config.json` (`Docs/Bale/server-config.json` by default), or lists what is missing. Prices are **in rials**; the inspector shows them in tomans too. Tokens never go in the file: setup asks for them by name, with `TEST` in the name while `testBot` is on, so the test and the release bot keep separate tokens. (`config.example.json` shows every field for writing one by hand.)
 2. Copy the `Server~` folder and your `config.json` to the server and run `sudo bash setup.sh api.example.com config.json`. It asks for the tokens (hidden), installs Node.js, nginx and an HTTPS certificate, checks the settings with Bale, and starts the server. It starts again by itself after a crash or a reboot.
 3. In the game's `BaleConfig` turn on `useServer` and enter `https://api.example.com` and the game id.
 
-To change the settings or update the server, run the same command again; the data and tokens stay. `sudo bale-server-check` checks the settings, `journalctl -u bale-server` shows the log.
+To change the settings or update the server, run the same command again; the data and tokens stay. **For another game, run it with that game's file:** the other games stay, and a game already there is replaced. To remove a game, or change the server's own settings such as `port` and `backupDays`, edit `/etc/bale-server/config.json` and run the command without a file. `sudo bale-server-check` checks the settings, `journalctl -u bale-server` shows the log.
 
 On another system: Node.js 22.13 or newer, `npm start` and an HTTPS proxy to port 8080. The server listens only on its own machine unless `host` is set.
+
+### Products from your game
+Give your game's products once, in an editor script, and **Get Products From The Game** adds the missing ones and names those your game no longer has. Prices and titles you entered are never changed.
+```c#
+[InitializeOnLoadMethod]
+private static void Register()
+{
+    BaleServerSettings.GameProducts = () => shopItems.Select(x => new BaleServerProduct(x.Id, x.Title));
+}
+```
 
 ### `/start` reply
 With `start` in a game's settings, the bot answers `/start` in a private chat with your text and a button that opens the game at `url`.
@@ -141,6 +151,7 @@ The server reads the bot's messages itself (`getUpdates`), so a bot used here ca
 - Scores are sent by the game, so a determined player can fake their own. Don't give prizes of real value by leaderboard.
 
 ## Changelog
+- 1.5.0: `OneUp/Bale/Server Settings` writes the game's server file and names what is missing. Setup adds a game to a server that already has others; before, the new file replaced them. The server's tests are in `ServerTests~` (only in this repo, not in the release).
 - 1.4.0: `BaleSaves` collects and restores the game's save files, `BaleSaveQuestion` asks which saved game to keep, `BaleWeeklyList` prepares the weekly leaderboard for the screen, and their English and Persian texts.
 - 1.3.0: weekly leaderboard (`BaleWeeklyBoard`), a weekly post of the best players, `bale-server-post` for news. Players' names are cleaned of links, tags and markup.
 - 1.2.0: `setup.sh` installs the server with one command; a settings check; daily backups; a reply to `/start`; `BaleCloudSync` keeps a save in the cloud. The server now listens only on its own machine by default (`host`) and does not start with wrong settings.
