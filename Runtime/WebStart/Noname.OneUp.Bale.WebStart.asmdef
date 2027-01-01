@@ -1,0 +1,28 @@
+{
+    "name": "Noname.OneUp.Bale.WebStart",
+    "rootNamespace": "",
+    "references": [
+        "Noname.OneUp.Bale",
+        "Unity.Localization",
+        "Unity.Addressables",
+        "Unity.ResourceManager",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ONEUP_UNITY_LOCALIZATION"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.localization",
+            "expression": "",
+            "define": "ONEUP_UNITY_LOCALIZATION"
+        }
+    ],
+    "noEngineReferences": false
+}

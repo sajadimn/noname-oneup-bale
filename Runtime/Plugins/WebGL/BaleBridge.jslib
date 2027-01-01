@@ -193,6 +193,18 @@ var BaleBridge = {
     }
   },
 
+  BaleTakePageError__deps: ["$BaleBridgeState"],
+  BaleTakePageError: function () {
+    var error = "";
+    try {
+      error = localStorage.getItem("bale-page-error") || "";
+      localStorage.removeItem("bale-page-error");
+    } catch (blocked) {
+      error = "";
+    }
+    return BaleBridgeState.text(error);
+  },
+
   BaleFlushFiles: function () {
     if (typeof FS !== "undefined" && FS.syncfs) {
       FS.syncfs(false, function () {});

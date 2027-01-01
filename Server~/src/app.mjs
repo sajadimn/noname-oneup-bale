@@ -10,6 +10,9 @@ const MAX_TOP = 100;
 const DEFAULT_TOP = 20;
 const MAX_WEEKLY_AMOUNT = 5000;
 const MAX_BATCH_LENGTH = 40;
+const MAX_ERRORS = 300;
+const MAX_ERROR_TEXT = 500;
+const MAX_ERROR_STACK = 2000;
 const START = /^\/start(\s|$)/;
 const INVITE_PREFIX = "inv_";
 const REFUSED = "این سفارش دیگر معتبر نیست. لطفاً دوباره تلاش کنید.";
@@ -17,6 +20,7 @@ const REFUSED = "این سفارش دیگر معتبر نیست. لطفاً دو
 const own = (object, key) => (typeof key === "string" && Object.hasOwn(object ?? {}, key) ? object[key] : undefined);
 const ok = body => ({ status: 200, body });
 const fail = (status, error) => ({ status, body: { error } });
+const plain = (text, length) => (typeof text === "string" ? text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "").trim().slice(0, length) : "");
 const validBoard = board => typeof board === "string" && board.length > 0 && board.length <= MAX_BOARD_LENGTH;
 
 const limitOf = query => Math.min(Math.max(Math.trunc(Number(query.get("limit"))) || DEFAULT_TOP, 1), MAX_TOP);
@@ -103,6 +107,15 @@ export function createApp({ config, store, bale, now }) {
       const week = weekStart(now());
       store.addWeekly(game.id, body.board, week, user.id, body.amount, body.batch, now());
       return ok(store.playerWeekly(game.id, body.board, week, user.id));
+    },
+
+    "POST error": ({ game, body }) => {
+      const message = plain(body.message, MAX_ERROR_TEXT);
+      if (!message) {
+        return fail(400, "BAD_ERROR");
+      }
+      store.addError(game.id, { message, stack: plain(body.stack, MAX_ERROR_STACK), version: plain(body.version, MAX_BOARD_LENGTH), device: plain(body.device, MAX_ERROR_TEXT) }, MAX_ERRORS, now());
+      return ok({});
     },
 
     "GET weekly": ({ game, user, query }) => {

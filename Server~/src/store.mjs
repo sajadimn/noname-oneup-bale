@@ -12,6 +12,7 @@ const TABLES = `
   CREATE INDEX IF NOT EXISTS weekly_best ON weekly (game, board, week, score DESC);
   CREATE TABLE IF NOT EXISTS batches (game TEXT, board TEXT, player INTEGER, batch TEXT, week INTEGER, PRIMARY KEY (game, board, player, batch));
   CREATE TABLE IF NOT EXISTS posts (game TEXT, board TEXT, week INTEGER, PRIMARY KEY (game, board, week));
+  CREATE TABLE IF NOT EXISTS errors (game TEXT, version TEXT, message TEXT, stack TEXT, device TEXT, count INTEGER, last INTEGER, PRIMARY KEY (game, version, message));
   CREATE TABLE IF NOT EXISTS offsets (game TEXT PRIMARY KEY, next INTEGER);
 `;
 
@@ -98,6 +99,16 @@ export function openStore(file) {
     forgetBatches: week => run("DELETE FROM batches WHERE week < ?", week),
     wasPosted: (game, board, week) => get("SELECT 1 FROM posts WHERE game = ? AND board = ? AND week = ?", game, board, week) !== undefined,
     markPosted: (game, board, week) => run("INSERT OR IGNORE INTO posts VALUES (?, ?, ?)", game, board, week),
+
+    addError(game, { version, message, stack, device }, max, now) {
+      const known = run("UPDATE errors SET count = count + 1, last = ?, device = ? WHERE game = ? AND version = ? AND message = ?", now, device, game, version, message);
+      if (known === 0 && get("SELECT COUNT(*) AS count FROM errors WHERE game = ?", game).count < max) {
+        run("INSERT INTO errors VALUES (?, ?, ?, ?, ?, 1, ?)", game, version, message, stack, device, now);
+      }
+    },
+    listErrors: (game, limit) =>
+      all("SELECT version, message, stack, device, count, last FROM errors WHERE game = ? ORDER BY last DESC LIMIT ?", game, limit).map(row => ({ ...row })),
+    forgetErrors: before => run("DELETE FROM errors WHERE last < ?", before),
 
     copyTo: file => run("VACUUM INTO ?", file),
 

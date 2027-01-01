@@ -6,6 +6,9 @@ SETTINGS=/etc/bale-server
 DATA=/var/lib/bale-server
 UNITS=/etc/systemd/system
 SITES=/etc/nginx
+DAILY=/etc/cron.daily
+COMMANDS=/usr/local/bin
+GAMES=/var/www/bale-games
 ACCOUNT=bale-server
 PORT=8080
 NODE_MIRROR=${NODE_MIRROR:-https://nodejs.org/dist}
@@ -46,7 +49,7 @@ install_node() {
 
 echo "Installing what the server needs..."
 apt-get update -qq
-apt-get install -y -qq curl ca-certificates xz-utils nginx certbot python3-certbot-nginx > /dev/null
+apt-get install -y -qq curl ca-certificates xz-utils rsync nginx certbot python3-certbot-nginx > /dev/null
 node_ready || install_node
 
 id "$ACCOUNT" > /dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin "$ACCOUNT"
@@ -60,6 +63,7 @@ if [[ -n $CONFIG ]]; then
   if [[ -f $SETTINGS/config.json ]]; then
     cp "$SETTINGS/config.json" "$SETTINGS/config.previous.json"
     node "$APP/src/merge.mjs" "$SETTINGS/config.previous.json" "$CONFIG" > "$SETTINGS/config.next.json"
+    [[ -s $SETTINGS/config.next.json ]] || stop "The new settings could not be added. Nothing was changed."
     mv "$SETTINGS/config.next.json" "$SETTINGS/config.json"
   else
     cp "$CONFIG" "$SETTINGS/config.json"
@@ -108,21 +112,94 @@ ReadWritePaths=$DATA
 WantedBy=multi-user.target
 UNIT
 
-cat > /usr/local/bin/bale-server-check << CHECK
+cat > "$COMMANDS/bale-server-check" << CHECK
 #!/usr/bin/env bash
 set -a
 . $SETTINGS/tokens.env
 set +a
 exec $(command -v node) $APP/src/check.mjs $SETTINGS/config.json
 CHECK
-cat > /usr/local/bin/bale-server-post << POST
+cat > "$COMMANDS/bale-server-post" << POST
 #!/usr/bin/env bash
 set -a
 . $SETTINGS/tokens.env
 set +a
 exec $(command -v node) $APP/src/post.mjs $SETTINGS/config.json "\$@"
 POST
-chmod 755 /usr/local/bin/bale-server-check /usr/local/bin/bale-server-post
+cat > "$COMMANDS/bale-server-errors" << ERRORS
+#!/usr/bin/env bash
+cd $DATA
+exec runuser -u $ACCOUNT -- $(command -v node) $APP/src/errors.mjs $SETTINGS/config.json "\$@"
+ERRORS
+chmod 755 "$COMMANDS/bale-server-check" "$COMMANDS/bale-server-post" "$COMMANDS/bale-server-errors"
+
+GAME_IDS=$(node -e 'console.log(Object.keys(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).games ?? {}).filter(id => /^[A-Za-z0-9_-]+$/.test(id)).join(" "))' "$SETTINGS/config.json")
+mkdir -p "$GAMES/play"
+chmod 755 "$GAMES" "$GAMES/play"
+for id in $GAME_IDS; do
+  if [[ ! -d $GAMES/play/$id ]]; then
+    mkdir "$GAMES/play/$id"
+    chmod 755 "$GAMES/play/$id"
+    chown "${SUDO_USER:-root}" "$GAMES/play/$id"
+  fi
+done
+
+mkdir -p "$SITES/snippets"
+cat > "$SITES/snippets/bale-games.conf" << PAGES
+location /play/ {
+  root $GAMES;
+  index index.html;
+  expires -1;
+}
+
+location ~ ^/play/[^/]+/(Build|StreamingAssets-[0-9a-f]+)/ {
+  root $GAMES;
+  expires 1y;
+  gzip on;
+  gzip_types application/javascript text/javascript application/json;
+
+  location ~ \.js\.br\$ {
+    types { }
+    default_type application/javascript;
+    gzip off;
+    add_header Content-Encoding br;
+  }
+
+  location ~ \.wasm\.br\$ {
+    types { }
+    default_type application/wasm;
+    gzip off;
+    add_header Content-Encoding br;
+  }
+
+  location ~ \.br\$ {
+    types { }
+    default_type application/octet-stream;
+    gzip off;
+    add_header Content-Encoding br;
+  }
+
+  location ~ \.wasm\$ {
+    types { }
+    default_type application/wasm;
+  }
+}
+PAGES
+
+cat > "$DAILY/bale-games-clean" << CLEAN
+#!/usr/bin/env bash
+for page in $GAMES/play/*/index.html; do
+  [[ -f \$page ]] || continue
+  folder=\$(dirname "\$page")
+  find "\$folder/Build" -type f -ctime +7 2> /dev/null | while IFS= read -r file; do
+    grep -qF "\$(basename "\$file")" "\$page" || rm -f "\$file"
+  done
+  find "\$folder" -maxdepth 1 -type d -name "StreamingAssets-*" -ctime +7 | while IFS= read -r old; do
+    grep -qF "\$(basename "\$old")" "\$page" || rm -rf "\$old"
+  done
+done
+CLEAN
+chmod 755 "$DAILY/bale-games-clean"
 
 if [[ ! -f $SITES/sites-available/bale-server ]]; then
   cat > "$SITES/sites-available/bale-server" << SITE
@@ -130,6 +207,7 @@ server {
   listen 80;
   server_name $DOMAIN;
   client_max_body_size 1m;
+  include $SITES/snippets/bale-games.conf;
 
   location / {
     proxy_pass http://127.0.0.1:$PORT;
@@ -138,6 +216,9 @@ server {
 }
 SITE
   ln -sf "$SITES/sites-available/bale-server" "$SITES/sites-enabled/bale-server"
+elif ! grep -q "snippets/bale-games.conf" "$SITES/sites-available/bale-server"; then
+  cp "$SITES/sites-available/bale-server" "$SETTINGS/site.previous"
+  awk -v line="  include $SITES/snippets/bale-games.conf;" '{ print } /server_name/ && !done { print line; done = 1 }' "$SETTINGS/site.previous" > "$SITES/sites-available/bale-server"
 fi
 nginx -t -q
 systemctl reload nginx
@@ -155,6 +236,11 @@ if bale-server-check; then
   sleep 2
   curl -fsS "http://127.0.0.1:$PORT/health" > /dev/null || stop "The server did not start. See: journalctl -u bale-server"
   echo "The server is running: https://$DOMAIN"
+  for id in $GAME_IDS; do
+    echo "$id"
+    echo "  web address: https://$DOMAIN/play/$id/"
+    echo "  upload to:   ${SUDO_USER:-root}@$DOMAIN:$GAMES/play/$id/"
+  done
 else
   echo "Fix the lines above in $SETTINGS/config.json, then run this again."
   exit 1

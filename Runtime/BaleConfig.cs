@@ -13,6 +13,7 @@ public class BaleConfig : ScriptableObject
     public string serverUrl = "";
     public string gameId = "";
     public int requestTimeoutSeconds = 15;
+    public bool sendErrors = true;
 
     public bool HasServer => useServer && !string.IsNullOrWhiteSpace(serverUrl) && !string.IsNullOrWhiteSpace(gameId);
 }

@@ -90,6 +90,11 @@ public class BaleServer : IBaleCloud, IBaleWeekly
         }, onError);
     }
 
+    public void SendError(BaleError error)
+    {
+        Send<BaleServerError>(UnityWebRequest.kHttpVerbPOST, "error", JsonUtility.ToJson(error), null, null);
+    }
+
     private void Send<T>(string method, string action, string body, Action<T> onDone, Action<string> onError, Action<string> onConflict = null)
     {
         runner.StartCoroutine(SendCoroutine(method, action, body, onDone, onError, onConflict));

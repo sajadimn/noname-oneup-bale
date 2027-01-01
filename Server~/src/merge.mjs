@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 export function mergeConfigs(current, next) {
@@ -10,7 +10,7 @@ export function mergeConfigs(current, next) {
   };
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [current, next] = process.argv.slice(2).map(file => JSON.parse(readFileSync(file, "utf8")));
   console.log(JSON.stringify(mergeConfigs(current, next), null, 2));
 }

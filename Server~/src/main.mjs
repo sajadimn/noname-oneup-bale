@@ -14,6 +14,7 @@ const RETRY_MS = 3000;
 const BACKUP_CHECK_MS = 3600000;
 const DEFAULT_BACKUP_DAYS = 14;
 const POST_CHECK_MS = 600000;
+const ERROR_SECONDS = 30 * 86400;
 
 async function readBody(request) {
   const chunks = [];
@@ -98,6 +99,7 @@ if (config.backups) {
 
 async function postWeekly() {
   const now = Math.floor(Date.now() / 1000);
+  store.forgetErrors(now - ERROR_SECONDS);
   store.forgetBatches(previousWeek(weekStart(now)));
   for (const [gameId, game] of Object.entries(config.games)) {
     await postWinners(gameId, game, store, callBale, now).catch(error => console.error(`${gameId} - Weekly post - ${error.message}`));
