@@ -59,8 +59,11 @@ chmod 700 "$DATA"
 if [[ -n $CONFIG ]]; then
   if [[ -f $SETTINGS/config.json ]]; then
     cp "$SETTINGS/config.json" "$SETTINGS/config.previous.json"
+    node "$APP/src/merge.mjs" "$SETTINGS/config.previous.json" "$CONFIG" > "$SETTINGS/config.next.json"
+    mv "$SETTINGS/config.next.json" "$SETTINGS/config.json"
+  else
+    cp "$CONFIG" "$SETTINGS/config.json"
   fi
-  cp "$CONFIG" "$SETTINGS/config.json"
 elif [[ ! -f $SETTINGS/config.json ]]; then
   cp "$SOURCE/config.example.json" "$SETTINGS/config.json"
 fi
