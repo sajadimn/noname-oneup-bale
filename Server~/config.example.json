@@ -1,11 +1,18 @@
 {
   "port": 8080,
   "database": "bale.db",
+  "backups": "backups",
+  "backupDays": 14,
   "origins": ["https://games.example.com"],
   "games": {
     "my-game": {
       "botToken": "env:MY_GAME_BOT_TOKEN",
       "providerToken": "env:MY_GAME_WALLET_TOKEN",
+      "start": {
+        "text": "Welcome! Tap the button to play.",
+        "button": "Play",
+        "url": "https://games.example.com/my-game/"
+      },
       "products": {
         "coins_1": { "title": "Coins", "description": "1000 coins", "price": 500000 }
       }

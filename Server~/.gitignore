@@ -1,3 +1,5 @@
 config.json
+tokens.env
+backups/
 *.db
 *.db-*

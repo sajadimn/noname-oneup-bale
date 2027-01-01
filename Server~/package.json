@@ -3,5 +3,8 @@
   "private": true,
   "type": "module",
   "engines": { "node": ">=22.13" },
-  "scripts": { "start": "node src/main.mjs config.json" }
+  "scripts": {
+    "start": "node src/main.mjs config.json",
+    "check": "node src/check.mjs config.json"
+  }
 }

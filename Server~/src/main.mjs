@@ -1,27 +1,16 @@
-import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { setTimeout as wait } from "node:timers/promises";
 import { createApp } from "./app.mjs";
+import { backupDaily } from "./backup.mjs";
 import { callBale } from "./bale.mjs";
+import { readConfig } from "./config.mjs";
 import { openStore } from "./store.mjs";
 
 const MAX_BODY_BYTES = 1048576;
 const POLL_SECONDS = 25;
 const RETRY_MS = 3000;
-
-function readConfig(file) {
-  const fromEnvironment = (key, value) => {
-    if (typeof value !== "string" || !value.startsWith("env:")) {
-      return value;
-    }
-    const name = value.slice("env:".length);
-    if (!process.env[name]) {
-      throw new Error(`Environment variable ${name} is missing`);
-    }
-    return process.env[name];
-  };
-  return JSON.parse(readFileSync(file, "utf8"), fromEnvironment);
-}
+const BACKUP_CHECK_MS = 3600000;
+const DEFAULT_BACKUP_DAYS = 14;
 
 async function readBody(request) {
   const chunks = [];
@@ -63,7 +52,11 @@ async function poll(gameId, token, store, app) {
   }
 }
 
-const config = readConfig(process.argv[2] ?? "config.json");
+const { config, problems } = readConfig(process.argv[2] ?? "config.json");
+if (problems.length > 0) {
+  console.error(problems.join("\n"));
+  process.exit(1);
+}
 const store = openStore(config.database ?? "bale.db");
 const app = createApp({ config, store, bale: callBale, now: () => Math.floor(Date.now() / 1000) });
 
@@ -85,7 +78,20 @@ createServer(async (request, response) => {
     console.error(error);
     send(response, { status: 500, body: { error: "SERVER_ERROR" } });
   }
-}).listen(config.port ?? 8080, () => console.log(`Listening on ${config.port ?? 8080}`));
+}).listen(config.port ?? 8080, config.host ?? "127.0.0.1", () => console.log(`Listening on ${config.port ?? 8080}`));
+
+function backup() {
+  try {
+    backupDaily(store, config.backups, config.backupDays ?? DEFAULT_BACKUP_DAYS);
+  } catch (error) {
+    console.error(`Backup - ${error.message}`);
+  }
+}
+
+if (config.backups) {
+  backup();
+  setInterval(backup, BACKUP_CHECK_MS);
+}
 
 for (const [gameId, game] of Object.entries(config.games)) {
   poll(gameId, game.botToken, store, app);

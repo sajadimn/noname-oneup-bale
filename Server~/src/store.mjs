@@ -65,6 +65,8 @@ export function openStore(file) {
       return { rank: better + 1, score: mine.score };
     },
 
+    copyTo: file => run("VACUUM INTO ?", file),
+
     readOffset: game => get("SELECT next FROM offsets WHERE game = ?", game)?.next ?? 0,
     writeOffset: (game, next) => run("INSERT INTO offsets VALUES (?, ?) ON CONFLICT DO UPDATE SET next = excluded.next", game, next)
   };
