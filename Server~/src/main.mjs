@@ -4,13 +4,16 @@ import { createApp } from "./app.mjs";
 import { backupDaily } from "./backup.mjs";
 import { callBale } from "./bale.mjs";
 import { readConfig } from "./config.mjs";
+import { postWinners } from "./posts.mjs";
 import { openStore } from "./store.mjs";
+import { previousWeek, weekStart } from "./week.mjs";
 
 const MAX_BODY_BYTES = 1048576;
 const POLL_SECONDS = 25;
 const RETRY_MS = 3000;
 const BACKUP_CHECK_MS = 3600000;
 const DEFAULT_BACKUP_DAYS = 14;
+const POST_CHECK_MS = 600000;
 
 async function readBody(request) {
   const chunks = [];
@@ -92,6 +95,17 @@ if (config.backups) {
   backup();
   setInterval(backup, BACKUP_CHECK_MS);
 }
+
+async function postWeekly() {
+  const now = Math.floor(Date.now() / 1000);
+  store.forgetBatches(previousWeek(weekStart(now)));
+  for (const [gameId, game] of Object.entries(config.games)) {
+    await postWinners(gameId, game, store, callBale, now).catch(error => console.error(`${gameId} - Weekly post - ${error.message}`));
+  }
+}
+
+postWeekly();
+setInterval(postWeekly, POST_CHECK_MS);
 
 for (const [gameId, game] of Object.entries(config.games)) {
   poll(gameId, game.botToken, store, app);

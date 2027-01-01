@@ -60,6 +60,16 @@ export function findProblems(config) {
     if (game.start && (!game.start.text || !game.start.button || !isWebAddress(game.start.url))) {
       problems.push(`${id}: start needs a text, a button and the game's https address as url`);
     }
+    const weekly = game.weekly;
+    if (weekly && !weekly.board) {
+      problems.push(`${id}: weekly needs a board`);
+    }
+    if (weekly?.chat && (!weekly.text?.includes("{winners}") || !weekly.line || !weekly.noName)) {
+      problems.push(`${id}: weekly needs a text with {winners}, a line and a noName`);
+    }
+    if (game.link && !isWebAddress(game.link)) {
+      problems.push(`${id}: link must be an https address`);
+    }
   }
   return problems;
 }

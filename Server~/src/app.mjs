@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { checkInitData } from "./initData.mjs";
+import { cleanName } from "./names.mjs";
+import { weekEnd, weekStart } from "./week.mjs";
 
 const DAY = 86400;
 const MAX_SAVE_LENGTH = 262144;
 const MAX_BOARD_LENGTH = 32;
 const MAX_TOP = 100;
 const DEFAULT_TOP = 20;
+const MAX_WEEKLY_AMOUNT = 5000;
+const MAX_BATCH_LENGTH = 40;
 const START = /^\/start(\s|$)/;
 const INVITE_PREFIX = "inv_";
 const REFUSED = "این سفارش دیگر معتبر نیست. لطفاً دوباره تلاش کنید.";
@@ -14,6 +18,8 @@ const own = (object, key) => (typeof key === "string" && Object.hasOwn(object ??
 const ok = body => ({ status: 200, body });
 const fail = (status, error) => ({ status, body: { error } });
 const validBoard = board => typeof board === "string" && board.length > 0 && board.length <= MAX_BOARD_LENGTH;
+
+const limitOf = query => Math.min(Math.max(Math.trunc(Number(query.get("limit"))) || DEFAULT_TOP, 1), MAX_TOP);
 
 export function createApp({ config, store, bale, now }) {
   const routes = {
@@ -83,10 +89,31 @@ export function createApp({ config, store, bale, now }) {
       if (!validBoard(board)) {
         return fail(400, "BAD_BOARD");
       }
-      const limit = Math.min(Math.max(Math.trunc(Number(query.get("limit"))) || DEFAULT_TOP, 1), MAX_TOP);
+      const limit = limitOf(query);
       const top = store.topScores(game.id, board, limit)
-        .map((row, index) => ({ rank: index + 1, name: row.name ?? "", score: row.score, isMe: row.player === user.id }));
+        .map((row, index) => ({ rank: index + 1, name: cleanName(row.name), score: row.score, isMe: row.player === user.id }));
       return ok({ top, me: store.playerScore(game.id, board, user.id) });
+    },
+
+    "POST weekly": ({ game, user, body }) => {
+      if (!game.weekly || body.board !== game.weekly.board || !Number.isSafeInteger(body.amount) || body.amount < 1 || body.amount > MAX_WEEKLY_AMOUNT ||
+          typeof body.batch !== "string" || body.batch.length === 0 || body.batch.length > MAX_BATCH_LENGTH) {
+        return fail(400, "BAD_SCORE");
+      }
+      const week = weekStart(now());
+      store.addWeekly(game.id, body.board, week, user.id, body.amount, body.batch, now());
+      return ok(store.playerWeekly(game.id, body.board, week, user.id));
+    },
+
+    "GET weekly": ({ game, user, query }) => {
+      const board = query.get("board");
+      if (!game.weekly || board !== game.weekly.board) {
+        return fail(400, "BAD_BOARD");
+      }
+      const week = weekStart(now());
+      const top = store.topWeekly(game.id, board, week, limitOf(query))
+        .map((row, index) => ({ rank: index + 1, name: cleanName(row.name), score: row.score, isMe: row.player === user.id }));
+      return ok({ top, me: store.playerWeekly(game.id, board, week, user.id), secondsLeft: weekEnd(week) - now() });
     }
   };
 
