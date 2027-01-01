@@ -63,15 +63,42 @@ if (BaleManager.Instance.HasServer)
     BaleManager.Instance.Server.WriteCloudSave(save, Saved, AskWhichSave, ShowError);
 }
 ```
-A cloud save has a `revision`. Send the one you loaded; when another device saved in between, `onConflict` gets the newer save and nothing is overwritten.
+
+✅️ Cloud save
+```c#
+BaleCloudSync sync = new BaleCloudSync(BaleManager.Instance.Server, BaleManager.Instance.User.id, ReadMySave);
+sync.LoadNewer(hasLocalSave, newer => TryWriteMySave(newer), StartGame);
+
+sync.MarkChanged();
+sync.Update(Time.unscaledTime);
+sync.Flush();
+
+if (sync.HasConflict)
+    AskPlayer(sync.OtherSave, useOther: sync.UseOther, keepThis: sync.KeepThisDevice);
+```
+Call `LoadNewer` at start: it hands over the cloud's save only when that can safely replace the one on the device. Return `false` to refuse it. Call `MarkChanged` after every save and `Update` every frame: it sends at most every 30 seconds. `Flush` sends now (after a purchase). When the player played on two devices, nothing is sent until you call `UseOther` or `KeepThisDevice`.
+
+Without the helper, a cloud save has a `revision`. Send the one you loaded; when another device saved in between, `onConflict` gets the newer save and nothing is overwritten.
 
 ## Server
 `Server~` is one small Node.js server for **all** your games: no packages to install, data in one SQLite file. It needs Node.js 22.13 or newer, and HTTPS in front of it (for example a reverse proxy).
 
-1. Copy `Server~` to the server and `config.example.json` to `config.json`.
-2. Add each game: its id, products with prices **in rials**, and its tokens. A value `env:NAME` is read from the environment, so tokens stay out of the file. `origins` lists the web addresses of your games.
-3. Run `npm start`.
-4. In the game's `BaleConfig` turn on `useServer` and enter the address and the game id.
+### Set up
+You need an Ubuntu or Debian server and a domain that points to it.
+
+1. Write a `config.json` like `config.example.json`: each game's id, its web address in `origins`, and its products with prices **in rials**. Tokens stay out of the file: `env:NAME` is asked for during setup.
+2. Copy the `Server~` folder and your `config.json` to the server and run `sudo bash setup.sh api.example.com config.json`. It asks for the tokens (hidden), installs Node.js, nginx and an HTTPS certificate, checks the settings with Bale, and starts the server. It starts again by itself after a crash or a reboot.
+3. In the game's `BaleConfig` turn on `useServer` and enter `https://api.example.com` and the game id.
+
+To change the settings or update the server, run the same command again; the data and tokens stay. `sudo bale-server-check` checks the settings, `journalctl -u bale-server` shows the log.
+
+On another system: Node.js 22.13 or newer, `npm start` and an HTTPS proxy to port 8080. The server listens only on its own machine unless `host` is set.
+
+### `/start` reply
+With `start` in a game's settings, the bot answers `/start` in a private chat with your text and a button that opens the game at `url`.
+
+### Backups
+With `backups` set to a folder, the server writes one copy of its data there per day and keeps the last `backupDays` (14). They are on the same server (`/var/lib/bale-server/backups`), so copy them somewhere else too.
 
 To test payments, use Bale's test wallet token from its [docs](https://docs.bale.ai/) as `providerToken`; only the bot's owner can pay with it and no money moves.
 
@@ -83,5 +110,6 @@ The server reads the bot's messages itself (`getUpdates`), so a bot used here ca
 - Scores are sent by the game, so a determined player can fake their own. Don't give prizes of real value by leaderboard.
 
 ## Changelog
+- 1.2.0: `setup.sh` installs the server with one command; a settings check; daily backups; a reply to `/start`; `BaleCloudSync` keeps a save in the cloud. The server now listens only on its own machine by default (`host`) and does not start with wrong settings.
 - 1.1.0: the web page keeps a 9:16 portrait shape on computers and wide screens; the page no longer stops in a normal browser outside Bale. A project that already has the page gets this with `OneUp/Bale/Reset Web Page To Package Version` (it replaces your own changes to the page).
 - 1.0.0: first version.

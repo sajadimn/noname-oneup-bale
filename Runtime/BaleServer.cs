@@ -5,7 +5,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
-public class BaleServer
+public class BaleServer : IBaleCloud
 {
     public const string NetworkError = "NETWORK_ERROR";
 

@@ -6,6 +6,7 @@ const MAX_SAVE_LENGTH = 262144;
 const MAX_BOARD_LENGTH = 32;
 const MAX_TOP = 100;
 const DEFAULT_TOP = 20;
+const START = /^\/start(\s|$)/;
 const INVITE_PREFIX = "inv_";
 const REFUSED = "این سفارش دیگر معتبر نیست. لطفاً دوباره تلاش کنید.";
 
@@ -129,6 +130,15 @@ export function createApp({ config, store, bale, now }) {
     return route({ game, user, query: url.searchParams, body: body !== null && typeof body === "object" ? body : {} });
   }
 
+  async function welcome(game, chat) {
+    const { text, button, url } = game.start;
+    await bale(game.botToken, "sendMessage", {
+      chat_id: chat.id,
+      text,
+      reply_markup: { inline_keyboard: [[{ text: button, web_app: { url } }]] }
+    });
+  }
+
   async function checkout(game, query) {
     const order = store.findOrder(String(query.invoice_payload), game.id);
     const accepted = order?.state === "new" && order.price === query.total_amount;
@@ -153,6 +163,9 @@ export function createApp({ config, store, bale, now }) {
   return {
     async handle(request) {
       const headers = corsHeaders(request.origin);
+      if (request.method === "GET" && request.path === "/health") {
+        return { status: 200, headers, body: { ok: true } };
+      }
       if (request.method === "OPTIONS") {
         return { status: 204, headers, body: null };
       }
@@ -164,6 +177,8 @@ export function createApp({ config, store, bale, now }) {
         await checkout(game, update.pre_checkout_query);
       } else if (update.message?.successful_payment) {
         paid(game, update.message.successful_payment);
+      } else if (game.start && update.message?.chat?.type === "private" && START.test(update.message.text ?? "")) {
+        await welcome(game, update.message.chat);
       }
     }
   };
