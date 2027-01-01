@@ -22,7 +22,7 @@ Add this to `Packages/manifest.json` before this package, or it cannot compile:
 Optional, each uses this package when both are in the project:
 - [noname-oneup-marketplace](https://github.com/sajadimn/noname-oneup-marketplace) 1.8.0: the Bale wallet as a store
 - [noname-oneup-vibration](https://github.com/sajadimn/noname-oneup-vibration) 1.1.0: vibrations as Bale haptics
-- [noname-oneup-build-pipeline](https://github.com/sajadimn/noname-oneup-build-pipeline) 1.4.0: the `Web_Bale` and `Dev_Bale` builds
+- [noname-oneup-build-pipeline](https://github.com/sajadimn/noname-oneup-build-pipeline) 1.4.0: the `Web_Bale` and `Dev_Bale` builds; from 1.6.0 also the check before publishing and the upload
 
 ## How to use
 1. Add this package. It creates `BaleConfig` in `Assets/Settings/Bale/Resources` and the web page in `Assets/WebGLTemplates/Bale` (yours to change; `OneUp/Bale/Reset Web Page To Package Version` brings the original back).
@@ -102,8 +102,23 @@ weekly.Load();
 
 What the player earns is added up on the server, from every device, and starts again each Saturday at 00:00 in Tehran. What could not be sent is kept and sent later, and never counted twice.
 
+✅️ Ready page for the weekly leaderboard
+`GameObject/OneUp/Bale Weekly List` adds a working list to your page: rows, the player's own row, the time left and the loading, empty and failed texts. Change its look as you like. It uses `RTLTextMeshPro` when the project has it, and any text component can be connected in the inspector.
+```c#
+BaleWeeklyList weekly = BaleWeeklyList.InBale("stars", view.RowCount);
+view.Setup(weekly, GetText);
+view.Load();
+```
+Call `Load` each time the page opens. `GetText` returns your text for a key of `BaleTexts`; a third argument writes the time left your way. For rows with more in them (a picture, a prize) inherit from `BaleWeeklyRowView` and override `Show`.
+
 ### Texts
 With Unity Localization in the project and a server in the config, the texts of `BaleTexts` are added in English and Persian to the `UI` table. Texts you already have are never changed, so write your own there. `OneUp/Bale/Add Texts` does it by hand.
+
+## Test bot and release bot
+`OneUp/Bale/Switch Test And Release Bot` changes the bot, the web address, where the build is uploaded and the server together. Each side keeps its own values. The first time, the release side starts with an empty bot and address and the same server. When the server's file exists, it is written again for the new side.
+
+## Check and upload
+With [noname-oneup-build-pipeline](https://github.com/sajadimn/noname-oneup-build-pipeline) 1.6.0, `OneUp/Bale/Check Before Publishing` lists what is still wrong: an empty bot name or address, products without a price, a release build on the test bot, code that does not work on the web. Every Bale build runs the same check. Enter `uploadTo` in `OneUp/Bale/Server Settings` and `./Tools/Build/upload.sh Web_Bale` builds, uploads and checks the page online.
 
 ## Server
 `Server~` is one small Node.js server for **all** your games: no packages to install, data in one SQLite file. It needs Node.js 22.13 or newer, and HTTPS in front of it (for example a reverse proxy).
@@ -151,6 +166,7 @@ The server reads the bot's messages itself (`getUpdates`), so a bot used here ca
 - Scores are sent by the game, so a determined player can fake their own. Don't give prizes of real value by leaderboard.
 
 ## Changelog
+- 1.6.0: one switch for the test and release bot, a check before publishing, the place to upload to, and a ready page for the weekly leaderboard with two new texts.
 - 1.5.0: `OneUp/Bale/Server Settings` writes the game's server file and names what is missing. Setup adds a game to a server that already has others; before, the new file replaced them. The server's tests are in `ServerTests~` (only in this repo, not in the release).
 - 1.4.0: `BaleSaves` collects and restores the game's save files, `BaleSaveQuestion` asks which saved game to keep, `BaleWeeklyList` prepares the weekly leaderboard for the screen, and their English and Persian texts.
 - 1.3.0: weekly leaderboard (`BaleWeeklyBoard`), a weekly post of the best players, `bale-server-post` for news. Players' names are cleaned of links, tags and markup.

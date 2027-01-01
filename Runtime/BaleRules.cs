@@ -7,6 +7,12 @@ public static class BaleRules
 
     private const string LinkBase = "https://ble.ir/";
 
+    public static string GetTimeText(TimeSpan time)
+    {
+        int seconds = Math.Max(0, (int)Math.Ceiling(time.TotalSeconds));
+        return $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}";
+    }
+
     public static string GetLink(string botUsername, string startParam)
     {
         string bot = (botUsername ?? "").Trim().TrimStart('@');

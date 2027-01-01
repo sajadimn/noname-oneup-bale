@@ -1,0 +1,28 @@
+{
+    "name": "Noname.OneUp.Bale.Build.Editor",
+    "rootNamespace": "",
+    "references": [
+        "Noname.OneUp.Bale",
+        "Noname.OneUp.Bale.Editor",
+        "Noname.OneUp.BuildPipeline.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ONEUP_BUILD_PIPELINE"
+    ],
+    "versionDefines": [
+        {
+            "name": "noname-oneup-build-pipeline",
+            "expression": "1.6.0",
+            "define": "ONEUP_BUILD_PIPELINE"
+        }
+    ],
+    "noEngineReferences": false
+}

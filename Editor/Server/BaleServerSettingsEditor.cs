@@ -51,8 +51,12 @@ public class BaleServerSettingsEditor : Editor
     public override void OnInspectorGUI()
     {
         BaleServerSettings settings = (BaleServerSettings)target;
+        EditorGUILayout.LabelField("Bot", settings.testBot ? "Test bot" : "Release bot", EditorStyles.boldLabel);
+        if (GUILayout.Button(settings.testBot ? "Switch To The Release Bot" : "Switch To The Test Bot"))
+            message = BaleTargetSwitch.Run(settings);
+
         serializedObject.Update();
-        DrawPropertiesExcluding(serializedObject, "m_Script", nameof(BaleServerSettings.products));
+        DrawPropertiesExcluding(serializedObject, "m_Script", nameof(BaleServerSettings.testBot), nameof(BaleServerSettings.products));
         EditorGUILayout.PropertyField(serializedObject.FindProperty(nameof(BaleServerSettings.products)));
         serializedObject.ApplyModifiedProperties();
 
