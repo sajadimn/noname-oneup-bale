@@ -13,6 +13,17 @@
         "button": "Play",
         "url": "https://games.example.com/my-game/"
       },
+      "link": "https://ble.ir/my_bot/play",
+      "weekly": {
+        "board": "stars",
+        "chat": "@my_group",
+        "hour": 10,
+        "winners": 3,
+        "text": "Best players of the week:\n{winners}",
+        "line": "{place}. {name}: {score}",
+        "noName": "Player"
+      },
+      "news": ["@my_channel", "@my_group"],
       "products": {
         "coins_1": { "title": "Coins", "description": "1000 coins", "price": 500000 }
       }

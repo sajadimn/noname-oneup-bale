@@ -5,7 +5,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
-public class BaleServer : IBaleCloud
+public class BaleServer : IBaleCloud, IBaleWeekly
 {
     public const string NetworkError = "NETWORK_ERROR";
 
@@ -68,6 +68,21 @@ public class BaleServer : IBaleCloud
     public void GetLeaderboard(string board, int limit, Action<BaleLeaderboard> onDone, Action<string> onError = null)
     {
         Send<BaleLeaderboard>(UnityWebRequest.kHttpVerbGET, $"leaderboard?board={Uri.EscapeDataString(board)}&limit={limit}", null, answer =>
+        {
+            if (answer.me != null && answer.me.rank == 0)
+                answer.me = null;
+            onDone?.Invoke(answer);
+        }, onError);
+    }
+
+    public void AddWeekly(string board, int amount, string batch, Action<BaleRank> onDone = null, Action<string> onError = null)
+    {
+        Send(UnityWebRequest.kHttpVerbPOST, "weekly", JsonUtility.ToJson(new BaleWeeklyRequest { board = board, amount = amount, batch = batch }), onDone, onError);
+    }
+
+    public void GetWeekly(string board, int limit, Action<BaleWeekly> onDone, Action<string> onError = null)
+    {
+        Send<BaleWeekly>(UnityWebRequest.kHttpVerbGET, $"weekly?board={Uri.EscapeDataString(board)}&limit={limit}", null, answer =>
         {
             if (answer.me != null && answer.me.rank == 0)
                 answer.me = null;

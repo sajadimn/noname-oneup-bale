@@ -8,6 +8,10 @@ const TABLES = `
   CREATE TABLE IF NOT EXISTS saves (game TEXT, player INTEGER, revision INTEGER, data TEXT, PRIMARY KEY (game, player));
   CREATE TABLE IF NOT EXISTS scores (game TEXT, board TEXT, player INTEGER, score INTEGER, reached INTEGER, PRIMARY KEY (game, board, player));
   CREATE INDEX IF NOT EXISTS scores_best ON scores (game, board, score DESC);
+  CREATE TABLE IF NOT EXISTS weekly (game TEXT, board TEXT, week INTEGER, player INTEGER, score INTEGER, reached INTEGER, PRIMARY KEY (game, board, week, player));
+  CREATE INDEX IF NOT EXISTS weekly_best ON weekly (game, board, week, score DESC);
+  CREATE TABLE IF NOT EXISTS batches (game TEXT, board TEXT, player INTEGER, batch TEXT, week INTEGER, PRIMARY KEY (game, board, player, batch));
+  CREATE TABLE IF NOT EXISTS posts (game TEXT, board TEXT, week INTEGER, PRIMARY KEY (game, board, week));
   CREATE TABLE IF NOT EXISTS offsets (game TEXT PRIMARY KEY, next INTEGER);
 `;
 
@@ -64,6 +68,36 @@ export function openStore(file) {
         game, board, mine.score, mine.score, mine.reached, mine.reached, player).count;
       return { rank: better + 1, score: mine.score };
     },
+
+    addWeekly(game, board, week, player, amount, batch, now) {
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        if (run("INSERT OR IGNORE INTO batches VALUES (?, ?, ?, ?, ?)", game, board, player, batch, week) > 0) {
+          run(`INSERT INTO weekly VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET score = score + excluded.score, reached = excluded.reached`,
+            game, board, week, player, amount, now);
+        }
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
+    topWeekly: (game, board, week, limit) =>
+      all(`SELECT w.player, p.name, w.score FROM weekly w LEFT JOIN players p ON p.game = w.game AND p.id = w.player
+        WHERE w.game = ? AND w.board = ? AND w.week = ? ORDER BY w.score DESC, w.reached, w.player LIMIT ?`, game, board, week, limit),
+    playerWeekly(game, board, week, player) {
+      const mine = get("SELECT score, reached FROM weekly WHERE game = ? AND board = ? AND week = ? AND player = ?", game, board, week, player);
+      if (!mine) {
+        return null;
+      }
+      const better = get(`SELECT COUNT(*) AS count FROM weekly WHERE game = ? AND board = ? AND week = ? AND
+        (score > ? OR (score = ? AND (reached < ? OR (reached = ? AND player < ?))))`,
+        game, board, week, mine.score, mine.score, mine.reached, mine.reached, player).count;
+      return { rank: better + 1, score: mine.score };
+    },
+    forgetBatches: week => run("DELETE FROM batches WHERE week < ?", week),
+    wasPosted: (game, board, week) => get("SELECT 1 FROM posts WHERE game = ? AND board = ? AND week = ?", game, board, week) !== undefined,
+    markPosted: (game, board, week) => run("INSERT OR IGNORE INTO posts VALUES (?, ?, ?)", game, board, week),
 
     copyTo: file => run("VACUUM INTO ?", file),
 

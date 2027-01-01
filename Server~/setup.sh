@@ -112,7 +112,14 @@ set -a
 set +a
 exec $(command -v node) $APP/src/check.mjs $SETTINGS/config.json
 CHECK
-chmod 755 /usr/local/bin/bale-server-check
+cat > /usr/local/bin/bale-server-post << POST
+#!/usr/bin/env bash
+set -a
+. $SETTINGS/tokens.env
+set +a
+exec $(command -v node) $APP/src/post.mjs $SETTINGS/config.json "\$@"
+POST
+chmod 755 /usr/local/bin/bale-server-check /usr/local/bin/bale-server-post
 
 if [[ ! -f $SITES/sites-available/bale-server ]]; then
   cat > "$SITES/sites-available/bale-server" << SITE

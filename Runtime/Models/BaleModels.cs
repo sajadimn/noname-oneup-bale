@@ -120,6 +120,30 @@ public class BaleLeaderboard
 }
 
 [Serializable]
+public class BaleWeekly
+{
+    public List<BaleLeaderboardRow> top = new List<BaleLeaderboardRow>();
+    public BaleRank me;
+    public int secondsLeft;
+}
+
+[Serializable]
+public class BaleWeeklyRequest
+{
+    public string board;
+    public int amount;
+    public string batch;
+}
+
+[Serializable]
+public class BaleWeeklyPending
+{
+    public int amount;
+    public int batchAmount;
+    public string batch = "";
+}
+
+[Serializable]
 public class BaleSkuRequest
 {
     public string sku;
