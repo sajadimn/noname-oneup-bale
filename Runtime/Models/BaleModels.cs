@@ -144,6 +144,49 @@ public class BaleWeeklyPending
 }
 
 [Serializable]
+public class BaleSaveText
+{
+    public string name;
+    public string text;
+}
+
+[Serializable]
+public class BaleSaveData
+{
+    public const int CurrentVersion = 1;
+
+    public int version = CurrentVersion;
+    public List<BaleSaveText> parts = new List<BaleSaveText>();
+
+    public string Get(string name)
+    {
+        return parts.Find(part => part.name == name)?.text ?? "";
+    }
+}
+
+public class BaleText
+{
+    public BaleText(string key, string english, string persian)
+    {
+        Key = key;
+        English = english;
+        Persian = persian;
+    }
+
+    public string Key { get; }
+    public string English { get; }
+    public string Persian { get; }
+}
+
+public enum BaleWeeklyState
+{
+    Loading = 0,
+    Ready = 1,
+    Empty = 2,
+    Failed = 3,
+}
+
+[Serializable]
 public class BaleSkuRequest
 {
     public string sku;
