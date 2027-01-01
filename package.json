@@ -1,0 +1,39 @@
+{
+  "name": "noname-oneup-bale",
+  "displayName": "Bale",
+  "version": "1.0.0",
+  "unity": "2021.3",
+  "license": "MIT",
+  "type": "Tools",
+  "category": "Utilities",
+  "description": "Runs a Unity web build as a Bale mini app: player, back button, haptics, invites, and an optional server for wallet payments, cloud saves and leaderboards.",
+  "dependencies": {
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.unitywebrequest": "1.0.0"
+  },
+  "gitDependencies": {
+    "noname-oneup-singleton": "https://github.com/sajadimn/noname-oneup-singleton.git"
+  },
+  "samples": [],
+  "hideInEditor": true,
+  "keywords": [
+    "Noname",
+    "OneUp",
+    "Bale",
+    "MiniApp",
+    "WebGL"
+  ],
+  "author": {
+    "name": "OneUp",
+    "email": "imani.sajad92@gmail.com",
+    "url": "https://github.com/sajadimn"
+  },
+  "repository": {
+    "url": "https://github.com/sajadimn/noname-oneup-bale.git",
+    "type": "git"
+  },
+  "publishConfig": {
+    "registry": "https://github.com/sajadimn/noname-oneup-bale"
+  }
+}

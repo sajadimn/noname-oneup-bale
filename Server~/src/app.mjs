@@ -1,0 +1,170 @@
+import { randomUUID } from "node:crypto";
+import { checkInitData } from "./initData.mjs";
+
+const DAY = 86400;
+const MAX_SAVE_LENGTH = 262144;
+const MAX_BOARD_LENGTH = 32;
+const MAX_TOP = 100;
+const DEFAULT_TOP = 20;
+const INVITE_PREFIX = "inv_";
+const REFUSED = "این سفارش دیگر معتبر نیست. لطفاً دوباره تلاش کنید.";
+
+const own = (object, key) => (typeof key === "string" && Object.hasOwn(object ?? {}, key) ? object[key] : undefined);
+const ok = body => ({ status: 200, body });
+const fail = (status, error) => ({ status, body: { error } });
+const validBoard = board => typeof board === "string" && board.length > 0 && board.length <= MAX_BOARD_LENGTH;
+
+export function createApp({ config, store, bale, now }) {
+  const routes = {
+    "POST session": ({ game, user }) => ok({ invited: store.countInvited(game.id, user.id) }),
+
+    "GET products": ({ game }) =>
+      ok({ products: Object.entries(game.products ?? {}).map(([sku, product]) => ({ sku, title: product.title, price: product.price })) }),
+
+    "POST invoice": async ({ game, user, body }) => {
+      const product = own(game.products, body.sku);
+      if (!product) {
+        return fail(404, "UNKNOWN_PRODUCT");
+      }
+      const orderId = randomUUID();
+      store.addOrder(orderId, game.id, user.id, body.sku, product.price, now());
+      try {
+        const invoice = await bale(game.botToken, "createInvoiceLink", {
+          title: product.title,
+          description: product.description ?? product.title,
+          payload: orderId,
+          provider_token: game.providerToken,
+          prices: [{ label: product.title, amount: product.price }]
+        });
+        return ok({ orderId, invoice });
+      } catch (error) {
+        console.error(`${game.id} - createInvoiceLink - ${error.message}`);
+        return fail(502, "BALE_NOT_AVAILABLE");
+      }
+    },
+
+    "GET purchases": ({ game, user }) => ok({ purchases: store.paidOrders(game.id, user.id) }),
+
+    "POST consume": ({ game, user, body }) => {
+      const order = typeof body.orderId === "string" ? store.findOrder(body.orderId, game.id) : null;
+      if (!order || order.player !== user.id || order.state === "new") {
+        return fail(404, "UNKNOWN_PURCHASE");
+      }
+      store.consumeOrder(order.id, game.id);
+      return ok({ sku: order.sku, orderId: order.id });
+    },
+
+    "GET save": ({ game, user }) => ok(store.readSave(game.id, user.id)),
+
+    "PUT save": ({ game, user, body }) => {
+      if (typeof body.data !== "string" || !Number.isSafeInteger(body.revision) || body.revision < 0) {
+        return fail(400, "BAD_SAVE");
+      }
+      if (body.data.length > MAX_SAVE_LENGTH) {
+        return fail(413, "SAVE_TOO_LARGE");
+      }
+      if (!store.writeSave(game.id, user.id, body.revision, body.data)) {
+        return { status: 409, body: store.readSave(game.id, user.id) };
+      }
+      return ok({ revision: body.revision + 1 });
+    },
+
+    "POST score": ({ game, user, body }) => {
+      if (!validBoard(body.board) || !Number.isSafeInteger(body.score)) {
+        return fail(400, "BAD_SCORE");
+      }
+      store.addScore(game.id, body.board, user.id, body.score, now());
+      return ok(store.playerScore(game.id, body.board, user.id));
+    },
+
+    "GET leaderboard": ({ game, user, query }) => {
+      const board = query.get("board");
+      if (!validBoard(board)) {
+        return fail(400, "BAD_BOARD");
+      }
+      const limit = Math.min(Math.max(Math.trunc(Number(query.get("limit"))) || DEFAULT_TOP, 1), MAX_TOP);
+      const top = store.topScores(game.id, board, limit)
+        .map((row, index) => ({ rank: index + 1, name: row.name ?? "", score: row.score, isMe: row.player === user.id }));
+      return ok({ top, me: store.playerScore(game.id, board, user.id) });
+    }
+  };
+
+  function corsHeaders(origin) {
+    const allowed = origin && (config.origins ?? []).includes(origin);
+    return allowed
+      ? {
+          "access-control-allow-origin": origin,
+          "access-control-allow-methods": "GET, POST, PUT",
+          "access-control-allow-headers": "content-type, x-bale-init-data",
+          "access-control-max-age": String(DAY),
+          vary: "origin"
+        }
+      : { vary: "origin" };
+  }
+
+  function findGame(id) {
+    const game = own(config.games, id);
+    return game ? { ...game, id } : null;
+  }
+
+  function inviterOf(startParam, userId) {
+    const id = startParam.startsWith(INVITE_PREFIX) ? Number(startParam.slice(INVITE_PREFIX.length)) : NaN;
+    return Number.isSafeInteger(id) && id > 0 && id !== userId ? id : null;
+  }
+
+  async function answer({ method, path, initData, body }) {
+    const url = new URL(path, "http://server");
+    const [, version, gameId, action, rest] = url.pathname.split("/");
+    const game = version === "v1" && rest === undefined ? findGame(gameId) : null;
+    const route = own(routes, `${method} ${action}`);
+    if (!game || !route) {
+      return fail(404, "NOT_FOUND");
+    }
+    const session = checkInitData(initData, game.botToken, now(), config.maxSessionSeconds ?? DAY);
+    if (!session) {
+      return fail(401, "BAD_PLAYER");
+    }
+    const { user, startParam } = session;
+    store.seePlayer(game.id, user.id, String(user.first_name ?? ""), inviterOf(startParam, user.id), now());
+    return route({ game, user, query: url.searchParams, body: body !== null && typeof body === "object" ? body : {} });
+  }
+
+  async function checkout(game, query) {
+    const order = store.findOrder(String(query.invoice_payload), game.id);
+    const accepted = order?.state === "new" && order.price === query.total_amount;
+    await bale(game.botToken, "answerPreCheckoutQuery", {
+      pre_checkout_query_id: query.id,
+      ok: accepted,
+      ...(accepted ? {} : { error_message: REFUSED })
+    });
+  }
+
+  function paid(game, payment) {
+    const order = store.findOrder(String(payment.invoice_payload), game.id);
+    if (!order || order.price !== payment.total_amount) {
+      console.error(`${game.id} - Payment without a matching order: ${payment.telegram_payment_charge_id}`);
+      return;
+    }
+    if (!store.payOrder(order.id, game.id, payment.telegram_payment_charge_id ?? "")) {
+      console.warn(`${game.id} - Payment already recorded: ${order.id}`);
+    }
+  }
+
+  return {
+    async handle(request) {
+      const headers = corsHeaders(request.origin);
+      if (request.method === "OPTIONS") {
+        return { status: 204, headers, body: null };
+      }
+      return { ...(await answer(request)), headers };
+    },
+    async update(gameId, update) {
+      const game = findGame(gameId);
+      if (update.pre_checkout_query) {
+        await checkout(game, update.pre_checkout_query);
+      } else if (update.message?.successful_payment) {
+        paid(game, update.message.successful_payment);
+      }
+    }
+  };
+}

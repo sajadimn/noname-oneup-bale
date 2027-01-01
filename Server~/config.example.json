@@ -1,0 +1,14 @@
+{
+  "port": 8080,
+  "database": "bale.db",
+  "origins": ["https://games.example.com"],
+  "games": {
+    "my-game": {
+      "botToken": "env:MY_GAME_BOT_TOKEN",
+      "providerToken": "env:MY_GAME_WALLET_TOKEN",
+      "products": {
+        "coins_1": { "title": "Coins", "description": "1000 coins", "price": 500000 }
+      }
+    }
+  }
+}

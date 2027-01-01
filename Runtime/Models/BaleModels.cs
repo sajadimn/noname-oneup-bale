@@ -1,0 +1,145 @@
+using System;
+using System.Collections.Generic;
+
+public enum BaleImpact
+{
+    Light = 0,
+    Medium = 1,
+    Heavy = 2,
+    Rigid = 3,
+    Soft = 4,
+}
+
+public enum BaleNotice
+{
+    Success = 0,
+    Warning = 1,
+    Error = 2,
+}
+
+public enum BaleShareResult
+{
+    Failed = 0,
+    Shared = 1,
+    Copied = 2,
+    Cancelled = 3,
+}
+
+public enum BaleInvoiceStatus
+{
+    Failed = 0,
+    Paid = 1,
+    Cancelled = 2,
+    Pending = 3,
+}
+
+public enum BaleHapticKind
+{
+    Impact = 0,
+    Notice = 1,
+    Selection = 2,
+}
+
+[Serializable]
+public class BaleUser
+{
+    public long id;
+    public string first_name;
+    public string username;
+    public string photo_url;
+}
+
+[Serializable]
+public class BaleProduct
+{
+    public string sku;
+    public string title;
+    public long price;
+}
+
+[Serializable]
+public class BaleProductList
+{
+    public List<BaleProduct> products = new List<BaleProduct>();
+}
+
+[Serializable]
+public class BaleInvoice
+{
+    public string orderId;
+    public string invoice;
+}
+
+[Serializable]
+public class BalePurchase
+{
+    public string sku;
+    public string orderId;
+}
+
+[Serializable]
+public class BalePurchaseList
+{
+    public List<BalePurchase> purchases = new List<BalePurchase>();
+}
+
+[Serializable]
+public class BaleSession
+{
+    public int invited;
+}
+
+[Serializable]
+public class BaleCloudSave
+{
+    public int revision;
+    public string data;
+}
+
+[Serializable]
+public class BaleRank
+{
+    public int rank;
+    public long score;
+}
+
+[Serializable]
+public class BaleLeaderboardRow
+{
+    public int rank;
+    public string name;
+    public long score;
+    public bool isMe;
+}
+
+[Serializable]
+public class BaleLeaderboard
+{
+    public List<BaleLeaderboardRow> top = new List<BaleLeaderboardRow>();
+    public BaleRank me;
+}
+
+[Serializable]
+public class BaleSkuRequest
+{
+    public string sku;
+}
+
+[Serializable]
+public class BaleOrderRequest
+{
+    public string orderId;
+}
+
+[Serializable]
+public class BaleScoreRequest
+{
+    public string board;
+    public long score;
+}
+
+[Serializable]
+public class BaleServerError
+{
+    public string error;
+}
