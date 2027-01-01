@@ -1,0 +1,33 @@
+{
+    "name": "Noname.OneUp.Bale.Weekly.Editor",
+    "rootNamespace": "",
+    "references": [
+        "Noname.OneUp.Bale",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "ONEUP_TEXT_MESH_PRO"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.ugui",
+            "expression": "2.0.0",
+            "define": "ONEUP_TEXT_MESH_PRO"
+        },
+        {
+            "name": "com.unity.textmeshpro",
+            "expression": "",
+            "define": "ONEUP_TEXT_MESH_PRO"
+        }
+    ],
+    "noEngineReferences": false
+}

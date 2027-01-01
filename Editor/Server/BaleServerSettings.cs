@@ -10,6 +10,7 @@ public class BaleServerSettings : ScriptableObject
     public string filePath = "Docs/Bale/server-config.json";
     public bool testBot = true;
     public string webAddress = "";
+    public string uploadTo = "";
     public string startText = "";
     public string startButton = "";
     public string linkName = "play";
@@ -24,6 +25,8 @@ public class BaleServerSettings : ScriptableObject
     public string weeklyNoName = "";
 
     public List<BaleServerProduct> products = new List<BaleServerProduct>();
+
+    [HideInInspector] public BaleTarget other = new BaleTarget();
 
     public List<string> AddMissing(IEnumerable<BaleServerProduct> gameProducts)
     {
