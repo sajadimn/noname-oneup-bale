@@ -66,28 +66,44 @@ if (BaleManager.Instance.HasServer)
 
 ✅️ Cloud save
 ```c#
-BaleCloudSync sync = new BaleCloudSync(BaleManager.Instance.Server, BaleManager.Instance.User.id, ReadMySave);
-sync.LoadNewer(hasLocalSave, newer => TryWriteMySave(newer), StartGame);
+BaleSaves saves = BaleSaves.InBale(new[]
+{
+    BaleSavePart.File("profile", profilePath),
+    new BaleSavePart("settings", ReadSettings, WriteSettings)
+}, save => CanRead(save.Get("profile")));
 
-sync.MarkChanged();
-sync.Update(Time.unscaledTime);
-sync.Flush();
-
-if (sync.HasConflict)
-    AskPlayer(sync.OtherSave, useOther: sync.UseOther, keepThis: sync.KeepThisDevice);
+saves?.LoadNewer(() => WebStart.IsStarting, StartGame);
+saves?.MarkChanged();
+saves?.Update(Time.unscaledTime);
+saves?.Flush();
 ```
-Call `LoadNewer` at start: it hands over the cloud's save only when that can safely replace the one on the device. Return `false` to refuse it. Call `MarkChanged` after every save and `Update` every frame: it sends at most every 30 seconds. `Flush` sends now (after a purchase). When the player played on two devices, nothing is sent until you call `UseOther` or `KeepThisDevice`.
+List what your game saves; the first part is the one every saved game has. `InBale` is null without a server. Call `LoadNewer` at start: it writes the cloud's save only when that can safely replace the one on the device. Call `MarkChanged` after every save and `Update` every frame: it sends at most every 30 seconds. `Flush` sends now (after a purchase). The last argument refuses a save your game can't read, such as one from a newer version.
 
-Without the helper, a cloud save has a `revision`. Send the one you loaded; when another device saved in between, `onConflict` gets the newer save and nothing is overwritten.
+✅️ Two devices, two saved games
+```c#
+BaleSaveQuestion question = new BaleSaveQuestion(saves, GetText, ShowPopup);
+if (question.IsNeeded && canShowPopup)
+    question.Ask(UseOther, KeepThis, ("otherLevel", "7"), ("otherCoins", "900"), ("level", "1"), ("coins", "50"));
+```
+Nothing is sent until the player chose. `saves.Other.Get("profile")` is the other game's save, for the numbers in the question. In `UseOther` call `saves.UseOther()` and load your game again; in `KeepThis` call `saves.KeepThisDevice()`. Keep what the player paid for with either choice: that part is your game's.
+
+`BaleCloudSync` underneath works with any single text. Without either, a cloud save has a `revision`: send the one you loaded; when another device saved in between, `onConflict` gets the newer save and nothing is overwritten.
 
 ✅️ Weekly leaderboard
 ```c#
-BaleWeeklyBoard weekly = new BaleWeeklyBoard(BaleManager.Instance.Server, "stars", BaleManager.Instance.User.id);
-weekly.Add(stars);
-weekly.Update(Time.unscaledTime);
-weekly.Load(5, week => Show(week.top, week.me, week.secondsLeft), ShowError);
+BaleWeeklyList weekly = BaleWeeklyList.InBale("stars", 5);
+weekly?.Add(stars);
+weekly?.Update(Time.unscaledTime);
+
+weekly.Changed += Refresh;
+weekly.Load();
 ```
+`Rows` has the best players, or the best and the player with the real rank when they are not among them. Names keep only Latin and Persian letters, so an emoji never shows as an empty box; a name with nothing left is empty. While `State` is not `Ready`, show the text of `TextKey`; `TimeLeft` is the time to the new week.
+
 What the player earns is added up on the server, from every device, and starts again each Saturday at 00:00 in Tehran. What could not be sent is kept and sent later, and never counted twice.
+
+### Texts
+With Unity Localization in the project and a server in the config, the texts of `BaleTexts` are added in English and Persian to the `UI` table. Texts you already have are never changed, so write your own there. `OneUp/Bale/Add Texts` does it by hand.
 
 ## Server
 `Server~` is one small Node.js server for **all** your games: no packages to install, data in one SQLite file. It needs Node.js 22.13 or newer, and HTTPS in front of it (for example a reverse proxy).
@@ -125,6 +141,7 @@ The server reads the bot's messages itself (`getUpdates`), so a bot used here ca
 - Scores are sent by the game, so a determined player can fake their own. Don't give prizes of real value by leaderboard.
 
 ## Changelog
+- 1.4.0: `BaleSaves` collects and restores the game's save files, `BaleSaveQuestion` asks which saved game to keep, `BaleWeeklyList` prepares the weekly leaderboard for the screen, and their English and Persian texts.
 - 1.3.0: weekly leaderboard (`BaleWeeklyBoard`), a weekly post of the best players, `bale-server-post` for news. Players' names are cleaned of links, tags and markup.
 - 1.2.0: `setup.sh` installs the server with one command; a settings check; daily backups; a reply to `/start`; `BaleCloudSync` keeps a save in the cloud. The server now listens only on its own machine by default (`host`) and does not start with wrong settings.
 - 1.1.0: the web page keeps a 9:16 portrait shape on computers and wide screens; the page no longer stops in a normal browser outside Bale. A project that already has the page gets this with `OneUp/Bale/Reset Web Page To Package Version` (it replaces your own changes to the page).

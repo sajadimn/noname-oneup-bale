@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 public static class BaleRules
 {
@@ -28,6 +29,19 @@ public static class BaleRules
             return 0;
 
         return long.TryParse(startParam.Substring(InvitePrefix.Length), out long id) && id > 0 ? id : 0;
+    }
+
+    public static bool IsLatinOrPersian(char letter)
+    {
+        bool isLatin = letter >= ' ' && letter < '\u0180' && !char.IsControl(letter);
+        bool isPersian = letter >= '\u0600' && letter <= '\u06FF' && char.IsLetterOrDigit(letter);
+        return isLatin || isPersian || letter == '\u200c';
+    }
+
+    public static string GetReadableName(string name, Func<char, bool> canDraw)
+    {
+        string readable = new string((name ?? "").Where(canDraw).ToArray()).Trim();
+        return readable.Any(char.IsLetterOrDigit) ? readable : "";
     }
 
     public static BaleInvoiceStatus ParseInvoiceStatus(string status)
