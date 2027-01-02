@@ -210,3 +210,12 @@ public class BaleServerError
 {
     public string error;
 }
+
+[Serializable]
+public class BaleError
+{
+    public string message;
+    public string stack;
+    public string version;
+    public string device;
+}

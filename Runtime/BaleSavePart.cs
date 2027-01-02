@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using UnityEngine;
 
 public class BaleSavePart
 {
@@ -17,6 +18,15 @@ public class BaleSavePart
     public static BaleSavePart File(string name, string path)
     {
         return new BaleSavePart(name, () => ReadFile(path), text => WriteFile(path, text));
+    }
+
+    public static BaleSavePart Pref(string name, string key)
+    {
+        return new BaleSavePart(name, () => PlayerPrefs.GetString(key, ""), text =>
+        {
+            PlayerPrefs.SetString(key, text);
+            PlayerPrefs.Save();
+        });
     }
 
     private static string ReadFile(string path)

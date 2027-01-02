@@ -28,6 +28,7 @@ public class BaleManager : MonoSingleton<BaleManager>
 
         BaleManager manager = Instance;
         BaleBridge.Start(manager.Config.expandOnStart, manager.Config.confirmClosing, manager.Config.headerColor);
+        manager.ReportErrors();
     }
 
     protected override void OnCreateSingleton()
@@ -120,6 +121,16 @@ public class BaleManager : MonoSingleton<BaleManager>
     public void FlushSaves()
     {
         BaleBridge.FlushFiles();
+    }
+
+    private void ReportErrors()
+    {
+        if (!HasServer || !Config.sendErrors)
+            return;
+
+        BaleErrors errors = new BaleErrors(Server.SendError);
+        errors.Report(BaleBridge.TakePageError(), "The page, before the game started");
+        errors.Listen();
     }
 
     [Preserve]

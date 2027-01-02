@@ -20,6 +20,7 @@ public static class BaleBridge
     [DllImport("__Internal")] private static extern void BaleShareText(string text);
     [DllImport("__Internal")] private static extern void BaleOpenInvoice(string invoice);
     [DllImport("__Internal")] private static extern void BaleFlushFiles();
+    [DllImport("__Internal")] private static extern string BaleTakePageError();
 
     public static bool IsAvailable() => BaleIsAvailable() == 1;
     public static string GetInitData() => BaleGetInitData();
@@ -41,6 +42,7 @@ public static class BaleBridge
 
     public static void OpenInvoice(string invoice) => BaleOpenInvoice(invoice);
     public static void FlushFiles() => BaleFlushFiles();
+    public static string TakePageError() => BaleTakePageError();
 #else
     public static bool IsAvailable() => false;
     public static string GetInitData() => "";
@@ -62,5 +64,6 @@ public static class BaleBridge
 
     public static void OpenInvoice(string invoice) { }
     public static void FlushFiles() { }
+    public static string TakePageError() => "";
 #endif
 }

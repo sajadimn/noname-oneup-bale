@@ -1,0 +1,25 @@
+{
+    "name": "Noname.OneUp.Bale.LocalizationWait",
+    "rootNamespace": "",
+    "references": [
+        "Noname.OneUp.Bale",
+        "Noname.OneUp.Localization"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "ONEUP_LOCALIZATION_WEB_START"
+    ],
+    "versionDefines": [
+        {
+            "name": "noname-oneup-localization",
+            "expression": "1.1.0",
+            "define": "ONEUP_LOCALIZATION_WEB_START"
+        }
+    ],
+    "noEngineReferences": false
+}

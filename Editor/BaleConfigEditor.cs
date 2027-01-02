@@ -20,6 +20,7 @@ public class BaleConfigEditor : Editor
             Draw(nameof(BaleConfig.serverUrl));
             Draw(nameof(BaleConfig.gameId));
             Draw(nameof(BaleConfig.requestTimeoutSeconds));
+            Draw(nameof(BaleConfig.sendErrors));
             if (!((BaleConfig)target).HasServer)
                 EditorGUILayout.HelpBox("Enter the server address and the game id. Until then the game runs without a server.", MessageType.Warning);
         }

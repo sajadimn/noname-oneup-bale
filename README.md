@@ -11,6 +11,7 @@ Runs a Unity web build as a mini app inside [Bale](https://bale.ai). It works **
 | Saves on the device | yes | yes |
 | Invites counted for the inviter | no | yes |
 | Cloud saves, leaderboards | no | yes |
+| Errors from players' phones | no | yes |
 | Bale wallet payments | no | yes |
 
 Payments need a server because Bale cancels a payment the bot does not approve within 10 seconds, and the bot's token must never be inside a game.
@@ -22,10 +23,12 @@ Add this to `Packages/manifest.json` before this package, or it cannot compile:
 Optional, each uses this package when both are in the project:
 - [noname-oneup-marketplace](https://github.com/sajadimn/noname-oneup-marketplace) 1.8.0: the Bale wallet as a store
 - [noname-oneup-vibration](https://github.com/sajadimn/noname-oneup-vibration) 1.1.0: vibrations as Bale haptics
-- [noname-oneup-build-pipeline](https://github.com/sajadimn/noname-oneup-build-pipeline) 1.4.0: the `Web_Bale` and `Dev_Bale` builds; from 1.6.0 also the check before publishing and the upload
+- [noname-oneup-build-pipeline](https://github.com/sajadimn/noname-oneup-build-pipeline) 1.4.0: the `Web_Bale` and `Dev_Bale` builds; from 1.6.0 also the one-click setup, the check before publishing and the upload
+- Unity Localization: a start scene that loads the texts and fonts before the game
 
 ## How to use
 1. Add this package. It creates `BaleConfig` in `Assets/Settings/Bale/Resources` and the web page in `Assets/WebGLTemplates/Bale` (yours to change; `OneUp/Bale/Reset Web Page To Package Version` brings the original back).
+   With [noname-oneup-build-pipeline](https://github.com/sajadimn/noname-oneup-build-pipeline), run `OneUp/Bale/Set Up This Game`: it also makes the two Bale build configs from your phone builds' names and scenes, the game id, the server settings and the web start scene, then lists what is left for you. What you already have is never changed, so it can run again at any time.
 2. Create a bot with `@botfather` in Bale and enter its username in `OneUp/Bale/Config`.
 3. Build for web with the `Bale` template (the build pipeline's `BaleWeb` config already uses it).
 4. Upload the build folder to any web hosting with HTTPS. The page opens inside Bale for web only when the host sends no `X-Frame-Options` header; if it sends a `Content-Security-Policy`, that must allow `frame-ancestors https://*.bale.ai`.
@@ -64,7 +67,34 @@ if (BaleManager.Instance.HasServer)
 }
 ```
 
-✅️ Cloud save
+✅️ Ready cloud save
+```c#
+[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+private static void Begin()
+{
+    BaleGameSaves.Begin(new BaleGameSave
+    {
+        Parts = new[] { BaleSavePart.Pref("user", "UserData") },
+        CanUse = save => CanRead(save.Get("user")),
+        Describe = save => new[] { ("level", LevelOf(save)), ("coins", CoinsOf(save)) },
+        GetText = GetText,
+        ShowPopup = ShowPopup,
+        CanAsk = () => isMenuOpen,
+        Reload = ReloadGame,
+        KeepPaid = save => AddPurchasesOf(save)
+    });
+}
+```
+This is everything: it loads a newer save before the game starts, finds changes by itself every 5 seconds, sends them at most every 30 seconds and when the player leaves, and asks which game to keep when two devices differ. Without a server it does nothing.
+- `Parts`: what your game saves, with `File`, `Pref` (a PlayerPrefs text) or your own read and write. Leave out anything that changes without the player doing something, such as a clock.
+- `Describe`: the numbers in the question. `level` becomes `{level}` and `{otherLevel}` in the text.
+- `KeepPaid`: gets the save that was not chosen; add what was bought there to the current one.
+- `BaleGameSaves.SendNow()` after a purchase.
+- The web start scene waits for it. Without that scene, wait until `BaleGameSaves.IsLoading` is false before you read the save.
+
+Late purchases need no code here: `PurchaseDeliveryManager` in [noname-oneup-marketplace](https://github.com/sajadimn/noname-oneup-marketplace) gives them, on Bale too; set its `GiveRewards` and call `Init`.
+
+✅️ Cloud save, step by step
 ```c#
 BaleSaves saves = BaleSaves.InBale(new[]
 {
@@ -111,6 +141,14 @@ view.Load();
 ```
 Call `Load` each time the page opens. `GetText` returns your text for a key of `BaleTexts`; a third argument writes the time left your way. For rows with more in them (a picture, a prize) inherit from `BaleWeeklyRowView` and override `Show`.
 
+## Web start scene
+On the web, Unity Localization can't load a text or font at the moment it is asked for, so a game that does this stops. `Set Up This Game` adds a first scene, for web builds only, that loads every text table, font and font material and then opens your first scene. It uses the start scene of [noname-oneup-localization](https://github.com/sajadimn/noname-oneup-localization) when the project has that package, and `BaleWebStart` when it doesn't, for example in an older game with its own copy of the text code. `BaleWebStart.WaitFor(() => isReady)` makes it wait for something of yours, at most 8 seconds.
+
+Pictures and sounds in localization tables are not loaded ahead; load those in the background.
+
+## Errors from players' phones
+With a server, errors of the game are sent to it: the message, the place in the code, the version and the browser, each once and at most 10 in a visit. No player name or id is kept with them. When the page itself could not open the game, that is sent at the next visit that works. See them with `sudo bale-server-errors my-game`; they are deleted after 30 days. `sendErrors` in the config turns it off.
+
 ### Texts
 With Unity Localization in the project and a server in the config, the texts of `BaleTexts` are added in English and Persian to the `UI` table. Texts you already have are never changed, so write your own there. `OneUp/Bale/Add Texts` does it by hand.
 
@@ -133,6 +171,15 @@ You need an Ubuntu or Debian server and a domain that points to it.
 To change the settings or update the server, run the same command again; the data and tokens stay. **For another game, run it with that game's file:** the other games stay, and a game already there is replaced. To remove a game, or change the server's own settings such as `port` and `backupDays`, edit `/etc/bale-server/config.json` and run the command without a file. `sudo bale-server-check` checks the settings, `journalctl -u bale-server` shows the log.
 
 On another system: Node.js 22.13 or newer, `npm start` and an HTTPS proxy to port 8080. The server listens only on its own machine unless `host` is set.
+
+### Your games on the same server
+Setup also makes a place for each game's build and prints its two lines at the end:
+- `web address`: `https://api.example.com/play/my-game/`. Enter it as `webAddress`, and in `@botfather`.
+- `upload to`: `you@api.example.com:/var/www/bale-games/play/my-game/`. Enter it as `uploadTo`; `./Tools/Build/upload.sh Web_Bale` then sends each new build there over SSH. Your computer needs an SSH key on the server.
+
+Both are known as soon as you have the domain, so enter them in `OneUp/Bale/Server Settings` before **Create The Server's File**: the server accepts a game only from its own address. Old builds are deleted after a week.
+
+A game that moves to another address starts with an empty save on each device; only cloud saves move with the player. So choose the address before you publish.
 
 ### Products from your game
 Give your game's products once, in an editor script, and **Get Products From The Game** adds the missing ones and names those your game no longer has. Prices and titles you entered are never changed.
@@ -166,6 +213,7 @@ The server reads the bot's messages itself (`getUpdates`), so a bot used here ca
 - Scores are sent by the game, so a determined player can fake their own. Don't give prizes of real value by leaderboard.
 
 ## Changelog
+- 1.7.0: `OneUp/Bale/Set Up This Game`, a web start scene for games without the localization package, ready cloud saves (`BaleGameSaves`), errors from players' phones, and the server also hosts the games. Run `setup.sh` again on a server you already have, and `OneUp/Bale/Reset Web Page To Package Version` for errors of the page itself. Setup no longer empties its settings when it is run through a linked folder.
 - 1.6.0: one switch for the test and release bot, a check before publishing, the place to upload to, and a ready page for the weekly leaderboard with two new texts.
 - 1.5.0: `OneUp/Bale/Server Settings` writes the game's server file and names what is missing. Setup adds a game to a server that already has others; before, the new file replaced them. The server's tests are in `ServerTests~` (only in this repo, not in the release).
 - 1.4.0: `BaleSaves` collects and restores the game's save files, `BaleSaveQuestion` asks which saved game to keep, `BaleWeeklyList` prepares the weekly leaderboard for the screen, and their English and Persian texts.
